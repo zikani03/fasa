@@ -10,36 +10,62 @@ final lineExprRTL = RegExp(
     caseSensitive: false);   
 
 String expandShorthand2(String input) {
-  // Define the multipliers
-  final Map<String, double> multipliers = {
-    'j': 1000, // typo-tolerance for k
-    'k': 1000,
-    'l': 1000, // typo-tolerance for k
-    'pin': 1000,
-    'grand': 1000,
-    'm': 1000000,
-    'n': 1000000, // typo-tolerance for m
-    'mita': 1000000,
-    'b': 1000000000,
-  };
+  return input.replaceAllMapped(shorthandRegExp, (Match match) {
+    return _expandShorthandMatch(match);
+  });
+}
 
-// 1. Join keys: "k|pin|m|mita|b"
-  final keys = multipliers.keys.join('|');
-  
-  // 2. The Regex:
-  // ([0-9]+\.?[0-9]*) -> Group 1: The number (integer or decimal)
-  // ($keys)           -> Group 2: MUST be one of our shorthand keys
-  // \b                -> Word boundary (prevents matching "k" in "keyboard")
-  final regExp = RegExp('([0-9]+\\.?[0-9]*)($keys)\\b', caseSensitive: false);
+final Map<String, double> shorthandMultipliers = {
+  'j': 1000, // typo-tolerance for k
+  'k': 1000,
+  'l': 1000, // typo-tolerance for k
+  'pin': 1000,
+  'grand': 1000,
+  'm': 1000000,
+  'n': 1000000, // typo-tolerance for m
+  'mita': 1000000,
+  'b': 1000000000,
+};
 
-  return input.replaceAllMapped(regExp, (Match match) {
-    double num = double.parse(match.group(1)!);
-    String suffix = match.group(2)!.toLowerCase();
+final shorthandRegExp = RegExp(
+    '([0-9]+\\.?[0-9]*)(${shorthandMultipliers.keys.join('|')})\\b',
+    caseSensitive: false);
 
-    double multiplier = multipliers[suffix]!;
-    double result = num * multiplier;
+String _expandShorthandMatch(Match match) {
+  double num = double.parse(match.group(1)!);
+  String suffix = match.group(2)!.toLowerCase();
 
-    // Format output: remove trailing .0 if it's a whole number
-    return result % 1 == 0 ? result.toInt().toString() : result.toString();
+  double multiplier = shorthandMultipliers[suffix]!;
+  double result = num * multiplier;
+
+  // Format output: remove trailing .0 if it's a whole number
+  return result % 1 == 0 ? result.toInt().toString() : result.toString();
+}
+
+/// Expands shorthand notation only in the leading token (the amount token)
+/// leaving the rest of the input e.g. the description untouched.
+/// e.g. "3k 3m metal" becomes "3000 3m metal" instead of "3000 3000000 metal"
+String expandShorthandLeading(String input) {
+  var match = RegExp(r'^(\S+)([\s\S]*)$').firstMatch(input);
+  if (match == null) {
+    return input;
+  }
+  return _expandShorthandToken(match.group(1)!) + (match.group(2) ?? '');
+}
+
+/// Expands shorthand notation only in the trailing token (the amount token)
+/// leaving the rest of the input e.g. the description untouched.
+/// e.g. "metal 3k" becomes "metal 3000" instead of expanding "m" in "metal"
+String expandShorthandTrailing(String input) {
+  var match = RegExp(r'^([\s\S]*\s)(\S+)$').firstMatch(input);
+  if (match == null) {
+    return _expandShorthandToken(input);
+  }
+  return match.group(1)! + _expandShorthandToken(match.group(2)!);
+}
+
+String _expandShorthandToken(String token) {
+  return token.replaceAllMapped(shorthandRegExp, (Match match) {
+    return _expandShorthandMatch(match);
   });
 }

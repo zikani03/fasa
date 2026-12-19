@@ -50,7 +50,7 @@ class Entry {
   }
 
   static Entry parseLine(String v, {bool withFormula = true}) {
-    v = expandShorthand2(v);
+    v = expandShorthandLeading(v);
     
     if (withFormula) {
       var expanded = tryEvaluateFormula(v, false);
@@ -75,7 +75,7 @@ class Entry {
   }
 
   static Entry parseLineRTL(String v, { bool withFormula = true }) {
-    v = expandShorthand2(v.trim());
+    v = expandShorthandTrailing(v.trim());
     if (withFormula) {
       var expanded = tryEvaluateFormula(v, true);
       return expanded;
